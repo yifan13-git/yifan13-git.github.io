@@ -1,0 +1,850 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>德扑避针王 智能军师版</title>
+    <style>
+        :root {
+            /* 沉浸式深绿配色 */
+            --bg-center: #264d3b;
+            --bg-edge: #102018;
+            --card-bg: #fdfdfd;
+            --slot-border: rgba(255, 255, 255, 0.2);
+            --gold: #ffc107;
+            --gold-glow: rgba(255, 193, 7, 0.3);
+            --green-light: #69f0ae;
+            --red-warn: #ff5252;
+            --text-main: #ffffff;
+            --text-sub: #b0bec5;
+        }
+
+        * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+
+        body {
+            font-family: -apple-system, "PingFang SC", "Microsoft YaHei", sans-serif;
+            background: radial-gradient(circle at 50% 30%, var(--bg-center) 0%, var(--bg-edge) 100%);
+            color: var(--text-main);
+            margin: 0;
+            padding: 20px 12px;
+            min-height: 100vh;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+        }
+
+        /* ---------------- 顶部 ---------------- */
+        .header {
+            width: 100%;
+            max-width: 600px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 25px;
+        }
+
+        h1 {
+            font-size: 22px;
+            font-weight: 700;
+            margin: 0;
+            letter-spacing: 1px;
+            text-shadow: 0 2px 4px rgba(0,0,0,0.5);
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .help-icon {
+            width: 32px;
+            height: 32px;
+            border: 2px solid rgba(255,255,255,0.3);
+            border-radius: 50%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-weight: bold;
+            font-size: 16px;
+            cursor: pointer;
+            transition: all 0.2s;
+        }
+
+        /* ---------------- 游戏区 ---------------- */
+        .game-board {
+            width: 100%;
+            max-width: 600px;
+            margin-bottom: 20px;
+        }
+
+        .section-title {
+            text-align: center;
+            font-size: 15px;
+            color: var(--text-sub);
+            margin-bottom: 10px;
+            letter-spacing: 1px;
+            font-weight: 500;
+        }
+
+        .card-row {
+            display: flex;
+            justify-content: center;
+            gap: 8px; /* 间距稍小，给卡片留空间 */
+            margin-bottom: 20px;
+        }
+
+        /* 优化点2：卡片加大 */
+        .card-slot {
+            width: 19%; 
+            max-width: 82px; /* 增大最大宽度 */
+            aspect-ratio: 0.72;
+            background: rgba(0,0,0,0.15);
+            border: 2px dashed var(--slot-border);
+            border-radius: 9px;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            cursor: pointer;
+            position: relative;
+            box-shadow: inset 0 2px 6px rgba(0,0,0,0.1);
+        }
+        
+        .card-slot.filled {
+            background: var(--card-bg);
+            border: 1px solid #999;
+            border-bottom: 3px solid #888;
+            box-shadow: 0 4px 10px rgba(0,0,0,0.3);
+        }
+
+        .empty-sign { font-size: 30px; color: rgba(255,255,255,0.15); font-weight: 300; }
+
+        .c-content { width: 100%; height: 100%; position: relative; }
+        .c-rank {
+            position: absolute;
+            top: 4px; left: 6px;
+            font-size: 19px; /* 字体随卡片加大 */
+            font-weight: 800;
+            line-height: 1;
+        }
+        .c-suit-center { 
+            position: absolute;
+            top: 55%; left: 50%;
+            transform: translate(-50%, -50%);
+            font-size: 34px; /* 字体随卡片加大 */
+            line-height: 1;
+        }
+        
+        .red { color: #d32f2f; }
+        .black { color: #212121; }
+
+        /* ---------------- 数据面板 ---------------- */
+        .stats-panel {
+            width: 100%;
+            max-width: 600px;
+            background: rgba(0, 0, 0, 0.35);
+            backdrop-filter: blur(12px);
+            -webkit-backdrop-filter: blur(12px);
+            border-radius: 16px;
+            padding: 20px;
+            box-shadow: 0 8px 30px rgba(0,0,0,0.3);
+            border: 1px solid rgba(255,255,255,0.05);
+        }
+
+        /* 胜率大字区域 - 翻牌后会隐藏 */
+        .win-rate-box {
+            text-align: center;
+            margin-bottom: 20px;
+            padding-bottom: 20px;
+            border-bottom: 1px solid rgba(255,255,255,0.1);
+            transition: all 0.3s;
+        }
+        .win-rate-box.hidden {
+            display: none;
+        }
+
+        .wr-num {
+            font-size: 48px;
+            font-weight: 800;
+            color: var(--gold);
+            text-shadow: 0 0 15px var(--gold-glow);
+            line-height: 1.1;
+        }
+        .wr-label { font-size: 13px; color: var(--text-sub); margin-top: 6px; }
+
+        /* 策略文字 */
+        .strategy-text {
+            font-size: 15px;
+            line-height: 1.6;
+            color: #eee;
+            background: rgba(255,255,255,0.08);
+            padding: 14px;
+            border-radius: 8px;
+            margin-bottom: 24px;
+            border-left: 4px solid var(--gold);
+        }
+        
+        /* 动态风险提示样式 */
+        .risk-highlight {
+            display: block;
+            margin-top: 10px;
+            padding-top: 10px;
+            border-top: 1px dashed rgba(255,255,255,0.2);
+            color: #ffccbc; /* 浅红警告色 */
+            font-weight: bold;
+            font-size: 14px;
+        }
+
+        /* 概率对比 - 优化点4：压缩柱状图，加大文字 */
+        .prob-container {
+            display: flex;
+            gap: 12px;
+        }
+        .prob-col { flex: 1; }
+        .prob-title {
+            font-size: 14px;
+            color: var(--text-sub);
+            margin-bottom: 12px;
+            text-align: center;
+            font-weight: bold;
+        }
+        .prob-item {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 8px;
+            font-size: 14px; /* 字体加大 */
+            color: #ddd;
+            height: 24px;
+        }
+        /* 名字区域固定宽度，防止跳动 */
+        .prob-name {
+            width: 45px; 
+            font-weight: 500;
+        }
+        .prob-bar-track {
+            flex: 1; /* 占据剩余空间 */
+            height: 6px;
+            background: rgba(255,255,255,0.1);
+            border-radius: 3px;
+            margin: 0 8px;
+            overflow: hidden;
+            max-width: 60px; /* 限制最大宽度，视觉上缩短柱子 */
+        }
+        .prob-bar-fill { height: 100%; border-radius: 3px; transition: width 0.4s ease-out; }
+        
+        .fill-my { background: var(--green-light); box-shadow: 0 0 6px rgba(105, 240, 174, 0.4); }
+        .fill-opp { background: var(--red-warn); }
+
+        .prob-val { 
+            width: 36px; 
+            text-align: right; 
+            font-weight: bold; 
+            font-family: monospace; 
+            font-size: 14px; /* 字体加大 */
+        }
+        .val-my { color: var(--green-light); }
+        .val-opp { color: var(--red-warn); }
+
+        /* ---------------- 选择器弹窗 ---------------- */
+        .modal-overlay {
+            position: fixed;
+            top: 0; left: 0; width: 100%; height: 100%;
+            background: rgba(0,0,0,0.85);
+            z-index: 1000;
+            display: none;
+            justify-content: center;
+            align-items: center;
+            opacity: 0;
+            transition: opacity 0.2s;
+            backdrop-filter: blur(4px);
+        }
+        .modal-overlay.show { opacity: 1; }
+
+        .picker-card {
+            width: 90%;
+            max-width: 380px;
+            background: #262626;
+            border-radius: 16px;
+            padding: 24px;
+            box-shadow: 0 20px 60px rgba(0,0,0,0.8);
+            border: 1px solid #444;
+            transform: scale(0.95);
+            transition: transform 0.2s;
+        }
+        .modal-overlay.show .picker-card { transform: scale(1); }
+
+        .picker-header {
+            text-align: center;
+            font-size: 17px;
+            margin-bottom: 20px;
+            color: #fff;
+            font-weight: 600;
+        }
+
+        /* 网格布局：点数 (Uniform Size) */
+        .grid-ranks {
+            display: grid;
+            grid-template-columns: repeat(5, 1fr);
+            gap: 8px;
+            margin-bottom: 20px;
+        }
+
+        .btn-rank {
+            aspect-ratio: 1;
+            background: #3a3a3a;
+            border: 1px solid #555;
+            border-radius: 8px;
+            color: #ddd;
+            font-size: 16px;
+            font-weight: 700;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            cursor: pointer;
+            transition: all 0.1s;
+        }
+        .btn-rank.selected {
+            background: var(--gold);
+            color: #222;
+            border-color: var(--gold);
+            box-shadow: 0 0 12px var(--gold-glow);
+        }
+        .btn-rank.disabled { opacity: 0.15; pointer-events: none; background: #111; border-style: dashed; }
+
+        /* 花色按钮：更大 */
+        .flex-suits {
+            display: flex;
+            justify-content: space-between;
+            gap: 12px;
+            margin-bottom: 24px;
+        }
+        .btn-suit {
+            flex: 1;
+            height: 68px;
+            background: #3a3a3a;
+            border: 1px solid #555;
+            border-radius: 10px;
+            font-size: 32px;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            cursor: pointer;
+            transition: all 0.1s;
+        }
+        .btn-suit.selected {
+            background: #fff;
+            border-color: #fff;
+            box-shadow: 0 0 15px rgba(255,255,255,0.3);
+        }
+        .btn-suit.disabled { opacity: 0.15; pointer-events: none; }
+
+        .btn-clear {
+            width: 100%;
+            padding: 12px;
+            background: transparent;
+            border: 1px solid #ff5252;
+            color: #ff5252;
+            border-radius: 8px;
+            font-size: 15px;
+            font-weight: 600;
+            cursor: pointer;
+        }
+
+        /* 规则弹窗 */
+        .rules-list div {
+            padding: 10px 0;
+            border-bottom: 1px solid #444;
+            display: flex;
+            justify-content: space-between;
+            color: #bbb;
+            font-size: 13px;
+        }
+        .hl { color: var(--gold); font-weight: bold; }
+
+    </style>
+</head>
+<body>
+
+    <div class="header">
+        <h1>♠️ 德扑避针王</h1>
+        <div class="help-icon" onclick="toggleHelp(true)">?</div>
+    </div>
+
+    <!-- 游戏区 -->
+    <div class="game-board">
+        <div class="section-title">公共牌</div>
+        <div class="card-row" id="board-area"></div>
+
+        <div class="section-title">我的底牌</div>
+        <div class="card-row" id="hand-area"></div>
+    </div>
+
+    <!-- 数据面板 -->
+    <div class="stats-panel">
+        <!-- 优化点1：翻牌后此区域隐藏 -->
+        <div class="win-rate-box" id="win-rate-box">
+            <div class="wr-num" id="win-rate">--%</div>
+            <div class="wr-label">翻牌前胜率</div>
+        </div>
+
+        <div class="strategy-text" id="strategy-text">
+            点击上方卡槽录入底牌，系统将自动分析。
+        </div>
+
+        <div class="prob-container">
+            <div class="prob-col">
+                <div class="prob-title" style="color:var(--green-light)">我的牌型</div>
+                <div id="list-my"></div>
+            </div>
+            <div class="prob-col">
+                <div class="prob-title" style="color:var(--red-warn)">对手牌型</div>
+                <div id="list-opp"></div>
+            </div>
+        </div>
+    </div>
+
+    <!-- 选择器弹窗 -->
+    <div class="modal-overlay" id="picker-modal" onclick="closePickerOut(event)">
+        <div class="picker-card" onclick="event.stopPropagation()">
+            <div class="picker-header">选择卡片 (先点数 后花色)</div>
+            <div class="grid-ranks" id="rank-grid"></div>
+            <div class="flex-suits">
+                <div class="btn-suit suit-s" onclick="pickSuit('s')">♠</div>
+                <div class="btn-suit suit-h" style="color:#ff5252" onclick="pickSuit('h')">♥</div>
+                <div class="btn-suit suit-c" onclick="pickSuit('c')">♣</div>
+                <div class="btn-suit suit-d" style="color:#ff5252" onclick="pickSuit('d')">♦</div>
+            </div>
+            <button class="btn-clear" onclick="clearCard()">清除此卡片</button>
+        </div>
+    </div>
+
+    <!-- 规则弹窗 -->
+    <div class="modal-overlay" id="help-modal" onclick="toggleHelp(false)">
+        <div class="picker-card" onclick="event.stopPropagation()">
+            <div class="picker-header" style="color:var(--gold)">牌型大小说明</div>
+            <div class="rules-list">
+                <div><span class="hl">皇家同花顺</span> <span>A-K-Q-J-10 同花</span></div>
+                <div><span class="hl">同花顺</span> <span>同花色的顺子</span></div>
+                <div><span class="hl">四条</span> <span>四张一样的牌</span></div>
+                <div><span class="hl">葫芦</span> <span>三张 + 一对</span></div>
+                <div><span class="hl">同花</span> <span>五张同花色</span></div>
+                <div><span class="hl">顺子</span> <span>五张连续的牌</span></div>
+                <div><span class="hl">三条</span> <span>三张一样的牌</span></div>
+                <div><span class="hl">两对</span> <span>两个对子</span></div>
+                <div><span class="hl">一对</span> <span>一个对子</span></div>
+                <div><span class="hl">高牌</span> <span>单张比大小</span></div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        const RANKS = ['A','K','Q','J','10','9','8','7','6','5','4','3','2'];
+        const SUITS = {'s':'♠', 'h':'♥', 'c':'♣', 'd':'♦'};
+        const TYPE_NAMES = ['高牌','一对','两对','三条','顺子','同花','葫芦','四条','同花顺'];
+
+        let state = {
+            board: [null, null, null, null, null],
+            hand: [null, null]
+        };
+        let currentEdit = { type: 'board', idx: 0 };
+        let tempPick = { r: null, s: null };
+
+        function init() {
+            renderSlots();
+            initRankGrid();
+        }
+
+        function renderSlots() {
+            const bDiv = document.getElementById('board-area');
+            const hDiv = document.getElementById('hand-area');
+            bDiv.innerHTML = '';
+            hDiv.innerHTML = '';
+
+            state.board.forEach((c, i) => bDiv.appendChild(createSlot(c, 'board', i)));
+            state.hand.forEach((c, i) => hDiv.appendChild(createSlot(c, 'hand', i)));
+        }
+
+        function createSlot(code, type, idx) {
+            const div = document.createElement('div');
+            div.className = `card-slot ${code ? 'filled' : ''}`;
+            div.onclick = () => openPicker(type, idx);
+
+            if (code) {
+                const r = code.slice(0, -1);
+                const s = code.slice(-1);
+                const isRed = (s === 'h' || s === 'd');
+                const colorClass = isRed ? 'red' : 'black';
+                
+                div.innerHTML = `
+                    <div class="c-content">
+                        <div class="c-rank ${colorClass}">${r}</div>
+                        <div class="c-suit-center ${colorClass}">${SUITS[s]}</div>
+                    </div>
+                `;
+            } else {
+                div.innerHTML = `<span class="empty-sign">+</span>`;
+            }
+            return div;
+        }
+
+        function initRankGrid() {
+            const grid = document.getElementById('rank-grid');
+            RANKS.forEach(r => {
+                const btn = document.createElement('div');
+                btn.className = 'btn-rank';
+                btn.textContent = r;
+                btn.dataset.r = r;
+                btn.onclick = () => pickRank(r);
+                grid.appendChild(btn);
+            });
+        }
+
+        function openPicker(type, idx) {
+            currentEdit = { type, idx };
+            const val = state[type][idx];
+            if (val) {
+                tempPick = { r: val.slice(0,-1), s: val.slice(-1) };
+            } else {
+                tempPick = { r: null, s: null };
+            }
+            updatePickerState();
+            
+            const modal = document.getElementById('picker-modal');
+            modal.style.display = 'flex';
+            setTimeout(() => modal.classList.add('show'), 10);
+        }
+
+        function closePickerOut(e) {
+            if (e.target.id === 'picker-modal') closeModal();
+        }
+        
+        function closeModal() {
+            const modal = document.getElementById('picker-modal');
+            modal.classList.remove('show');
+            setTimeout(() => modal.style.display = 'none', 200);
+        }
+
+        function toggleHelp(show) {
+            const modal = document.getElementById('help-modal');
+            if(show) {
+                modal.style.display = 'flex';
+                setTimeout(() => modal.classList.add('show'), 10);
+            } else {
+                modal.classList.remove('show');
+                setTimeout(() => modal.style.display = 'none', 200);
+            }
+        }
+
+        function pickRank(r) {
+            tempPick.r = r;
+            updatePickerState();
+            checkAutoConfirm();
+        }
+
+        function pickSuit(s) {
+            tempPick.s = s;
+            updatePickerState();
+            checkAutoConfirm();
+        }
+
+        function updatePickerState() {
+            const usedCards = [...state.board, ...state.hand].filter(x => x);
+            const currentVal = state[currentEdit.type][currentEdit.idx];
+
+            document.querySelectorAll('.btn-rank').forEach(btn => {
+                const r = btn.dataset.r;
+                btn.className = 'btn-rank'; 
+                if (r === tempPick.r) btn.classList.add('selected');
+
+                if (tempPick.s) {
+                    const code = r + tempPick.s;
+                    if (usedCards.includes(code) && code !== currentVal) {
+                        btn.classList.add('disabled');
+                    }
+                }
+            });
+
+            document.querySelectorAll('.btn-suit').forEach(btn => {
+                btn.classList.remove('selected', 'disabled');
+                let s = '';
+                if (btn.classList.contains('suit-s')) s = 's';
+                if (btn.classList.contains('suit-h')) s = 'h';
+                if (btn.classList.contains('suit-c')) s = 'c';
+                if (btn.classList.contains('suit-d')) s = 'd';
+
+                if (s === tempPick.s) {
+                    btn.classList.add('selected');
+                    if (s==='h'||s==='d') btn.style.color = '#ff5252';
+                    else btn.style.color = '#222';
+                } else {
+                    if (s==='h'||s==='d') btn.style.color = '#ff5252';
+                    else btn.style.color = '#eee';
+                }
+
+                if (tempPick.r) {
+                    const code = tempPick.r + s;
+                    if (usedCards.includes(code) && code !== currentVal) {
+                        btn.classList.add('disabled');
+                    }
+                }
+            });
+        }
+
+        function checkAutoConfirm() {
+            if (tempPick.r && tempPick.s) {
+                setTimeout(() => {
+                    state[currentEdit.type][currentEdit.idx] = tempPick.r + tempPick.s;
+                    renderSlots();
+                    closeModal();
+                    analyzeGame();
+                }, 150);
+            }
+        }
+
+        function clearCard() {
+            state[currentEdit.type][currentEdit.idx] = null;
+            renderSlots();
+            closeModal();
+            analyzeGame();
+        }
+
+        // --- 核心逻辑 ---
+        function analyzeGame() {
+            const hand = state.hand.filter(x => x);
+            const board = state.board.filter(x => x);
+            
+            const elRateBox = document.getElementById('win-rate-box');
+            const elRate = document.getElementById('win-rate');
+            const elStrat = document.getElementById('strategy-text');
+            const listMy = document.getElementById('list-my');
+            const listOpp = document.getElementById('list-opp');
+
+            if (hand.length < 2) {
+                elRateBox.classList.remove('hidden');
+                elRate.innerText = "--%";
+                elStrat.innerText = "点击上方卡槽录入底牌，系统将自动分析。";
+                listMy.innerHTML = "";
+                listOpp.innerHTML = "";
+                return;
+            }
+
+            elStrat.innerHTML = "正在分析...";
+
+            setTimeout(() => {
+                const res = simulate(hand, board);
+                const isPreFlop = (board.length === 0);
+
+                // 优化点1：翻牌后隐藏胜率大字区域
+                if (isPreFlop) {
+                    elRateBox.classList.remove('hidden');
+                    elRate.innerText = res.winRate + "%";
+                } else {
+                    elRateBox.classList.add('hidden');
+                }
+
+                // 生成策略文本
+                elStrat.innerHTML = getAdvice(res.winRate, hand, board, res.myRaw);
+                
+                renderLists(res.myDist, res.oppDist);
+            }, 50);
+        }
+
+        function renderLists(myD, oppD) {
+            const lMy = document.getElementById('list-my');
+            const lOpp = document.getElementById('list-opp');
+            lMy.innerHTML = '';
+            lOpp.innerHTML = '';
+
+            for (let i = 8; i >= 0; i--) {
+                if (i > 1 && myD[i] < 1 && oppD[i] < 1) continue;
+
+                const itemMy = document.createElement('div');
+                itemMy.className = 'prob-item';
+                itemMy.innerHTML = `
+                    <span class="prob-name">${TYPE_NAMES[i]}</span>
+                    <div class="prob-bar-track">
+                        <div class="prob-bar-fill fill-my" style="width:${myD[i]}%"></div>
+                    </div>
+                    <span class="prob-val val-my">${Math.round(myD[i])}%</span>
+                `;
+                lMy.appendChild(itemMy);
+
+                const itemOpp = document.createElement('div');
+                itemOpp.className = 'prob-item';
+                itemOpp.innerHTML = `
+                    <span class="prob-name">${TYPE_NAMES[i]}</span>
+                    <div class="prob-bar-track">
+                        <div class="prob-bar-fill fill-opp" style="width:${oppD[i]}%"></div>
+                    </div>
+                    <span class="prob-val val-opp">${Math.round(oppD[i])}%</span>
+                `;
+                lOpp.appendChild(itemOpp);
+            }
+        }
+
+        function simulate(hand, board) {
+            const SIM_COUNT = 1500;
+            let wins = 0, ties = 0;
+            const myDist = Array(9).fill(0);
+            const oppDist = Array(9).fill(0);
+
+            // 1. 生成牌堆
+            const deck = [];
+            const rArr = ['A','K','Q','J','10','9','8','7','6','5','4','3','2'];
+            const sArr = ['s','h','c','d'];
+            for(let r of rArr) for(let s of sArr) {
+                const c = r+s;
+                if (!hand.includes(c) && !board.includes(c)) deck.push(c);
+            }
+
+            // 2. 模拟
+            for(let i=0; i<SIM_COUNT; i++) {
+                let d = [...deck];
+                // 洗牌
+                for(let k=d.length-1; k>0; k--) {
+                    const j = Math.floor(Math.random()*(k+1));
+                    [d[k],d[j]] = [d[j],d[k]];
+                }
+
+                const need = 5 - board.length;
+                const runBoard = [...board, ...d.slice(0, need)];
+                const oppHand = d.slice(need, need+2);
+
+                const s1 = calcScore([...hand, ...runBoard]);
+                const s2 = calcScore([...oppHand, ...runBoard]);
+
+                myDist[s1.type]++;
+                oppDist[s2.type]++;
+
+                if (s1.val > s2.val) wins++;
+                else if (s1.val === s2.val) ties++;
+            }
+
+            return {
+                winRate: ((wins + ties/2)/SIM_COUNT*100).toFixed(0),
+                myRaw: myDist.map(x => x/SIM_COUNT*100),
+                myDist: myDist.map(x => (x/SIM_COUNT*100).toFixed(0)), // 去掉小数，节省空间
+                oppDist: oppDist.map(x => (x/SIM_COUNT*100).toFixed(0))
+            };
+        }
+
+        function calcScore(cards) {
+            const map = {'A':14,'K':13,'Q':12,'J':11,'10':10,'9':9,'8':8,'7':7,'6':6,'5':5,'4':4,'3':3,'2':2};
+            const ranks = cards.map(c => map[c.slice(0,-1)]).sort((a,b)=>b-a);
+            const suits = cards.map(c => c.slice(-1));
+
+            // 同花
+            const sCounts = {};
+            let fSuit = null;
+            for(let s of suits) { sCounts[s]=(sCounts[s]||0)+1; if(sCounts[s]>=5) fSuit=s; }
+
+            // 顺子
+            const uniq = [...new Set(ranks)];
+            let strH = 0;
+            for(let i=0; i<=uniq.length-5; i++) {
+                if(uniq[i]-uniq[i+4]===4) { strH=uniq[i]; break; }
+            }
+            if(!strH && uniq.includes(14)&&uniq.includes(5)&&uniq.includes(4)&&uniq.includes(3)&&uniq.includes(2)) strH=5;
+
+            // 统计重复
+            const rCounts = {};
+            for(let r of ranks) rCounts[r]=(rCounts[r]||0)+1;
+            const counts = Object.values(rCounts).sort((a,b)=>b-a);
+
+            let t=0, k=ranks[0];
+            
+            if(fSuit && strH) { t=8; k=strH; }
+            else if(counts[0]===4) { t=7; k=ranks[0]; }
+            else if(counts[0]===3 && counts[1]>=2) { t=6; k=ranks[0]; }
+            else if(fSuit) { t=5; k=ranks[0]; }
+            else if(strH) { t=4; k=strH; }
+            else if(counts[0]===3) { t=3; k=ranks[0]; }
+            else if(counts[0]===2 && counts[1]===2) { t=2; k=ranks[0]; }
+            else if(counts[0]===2) { t=1; k=ranks[0]; }
+            else { t=0; k=ranks[0]; }
+
+            return { type: t, val: t*1000000 + k };
+        }
+
+        // 优化点3：动态风险分析
+        function getAdvice(winRate, hand, board, myRaw) {
+            const wr = parseFloat(winRate);
+            const isPre = board.length === 0;
+            const map = {'A':14,'K':13,'Q':12,'J':11,'10':10,'9':9,'8':8,'7':7,'6':6,'5':5,'4':4,'3':3,'2':2};
+            
+            const r1 = map[hand[0].slice(0,-1)];
+            const r2 = map[hand[1].slice(0,-1)];
+            const isPair = r1 === r2;
+
+            // 1. 翻牌前策略
+            if (isPre) {
+                if (isPair) {
+                    if (r1 >= 12) return "🚀 <b>超强起手</b><br>当前胜率极高，建议强势加注，减少入池人数。";
+                    if (r1 >= 8) return "🛡️ <b>中等对子</b><br>胜率不错，但如果翻牌出现A/K需警惕。";
+                    return "🎯 <b>小对子</b><br>主要博取“三条”，未中且遇重注建议弃牌。";
+                }
+                const isSuited = hand[0].slice(-1) === hand[1].slice(-1);
+                const isConn = Math.abs(r1-r2) === 1;
+                
+                if (r1+r2 > 24) return "⚔️ <b>强高牌 (AK/AQ)</b><br>具备统治力，适合进攻，但切记你目前还只是高牌。";
+                if (isSuited && isConn && r1>7) return "✨ <b>同花连张</b><br>胜率适中，但潜力巨大，适合在后位便宜看牌。";
+                if (r1+r2 < 14) return "🗑️ <b>垃圾牌</b><br>长期玩这种牌必输，建议直接弃牌。";
+                return "🧘 <b>边缘牌</b><br>位置好可玩，位置差建议弃牌。";
+            } 
+            
+            // 2. 翻牌后策略 + 动态风险分析
+            else {
+                const drawChance = (myRaw[4] + myRaw[5]); // 顺子+同花概率
+                let advice = "";
+
+                // 基础建议
+                if (wr > 80) advice = "🔥 <b>牌面优势</b><br>你的牌型目前大概率领先，可考虑价值下注。";
+                else if (wr > 60) advice = "👍 <b>略微领先</b><br>注意保护底池，防止被对手听牌反超。";
+                else if (drawChance > 25) advice = "🎲 <b>强力听牌</b><br>虽然暂时落后，但下一张牌成顺/成花的概率很高。";
+                else if (wr < 20) advice = "⛔ <b>严重落后</b><br>除非你是诈唬高手，否则建议弃牌保平安。";
+                else advice = "🤔 <b>局势胶着</b><br>胜负难料，建议控制底池，便宜摊牌。";
+
+                // --- 动态风险检测逻辑 ---
+                let riskMsg = "";
+                
+                // 解析公共牌结构
+                const bRanks = board.map(c => map[c.slice(0,-1)]).sort((a,b)=>b-a);
+                const bSuits = board.map(c => c.slice(-1));
+                
+                // 检测公对 (Board Pair)
+                const rCounts = {};
+                bRanks.forEach(r => rCounts[r] = (rCounts[r]||0)+1);
+                const maxRep = Math.max(...Object.values(rCounts));
+                
+                // 检测同花面 (Flush Draw on Board)
+                const sCounts = {};
+                bSuits.forEach(s => sCounts[s] = (sCounts[s]||0)+1);
+                const maxSuit = Math.max(...Object.values(sCounts));
+
+                // 检测顺子面 (简单判断：是否有3张以上连接牌)
+                let connCount = 0;
+                const uniqR = [...new Set(bRanks)];
+                for(let i=0; i<uniqR.length-2; i++) {
+                    if(uniqR[i]-uniqR[i+2] <= 4) connCount = 3; 
+                }
+
+                // 生成具体风险文案
+                if (maxRep >= 2) {
+                    riskMsg = "⚠️ <b>公牌有对子</b>：极度警惕对手持有三条或葫芦！";
+                } else if (maxSuit >= 3) {
+                    riskMsg = "⚠️ <b>单色公牌</b>：对手极可能已经击中同花，非强牌勿追。";
+                } else if (connCount >= 3) {
+                    riskMsg = "⚠️ <b>连张公牌</b>：牌面连接性强，小心对手已成顺子。";
+                } else if (bRanks.includes(14)) { // 有A
+                    riskMsg = "⚠️ <b>公牌有A</b>：如果你的踢脚很小，小心撞上对手的大A。";
+                } else {
+                    riskMsg = "⚠️ <b>风险提示</b>：若对手突然重注，往往代表手握强牌，切勿头铁。";
+                }
+
+                advice += `<div class="risk-highlight">${riskMsg}</div>`;
+                return advice;
+            }
+        }
+
+        init();
+    </script>
+</body>
+</html>
