@@ -1,0 +1,512 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>医药供应商异常监控看板 - 2025专业版</title>
+    <style>
+        :root {
+            --primary-bg: #f4f7fa;
+            --card-bg: #ffffff;
+            --nav-blue: #1a3a5f;
+            --accent-blue: #3063e0;
+            --danger-red: #ff4d4f;
+            --text-main: #2d3748;
+            --border-color: #e2e8f0;
+        }
+
+        body {
+            font-family: 'PingFang SC', 'Microsoft YaHei', sans-serif;
+            background-color: var(--primary-bg);
+            color: var(--text-main);
+            margin: 0;
+            padding: 20px;
+        }
+
+        /* 筛选器 */
+        .header-panel {
+            background: var(--card-bg);
+            padding: 15px 25px;
+            border-radius: 12px;
+            box-shadow: 0 4px 6px rgba(0,0,0,0.05);
+            margin-bottom: 20px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+
+        .header-panel h1 {
+            margin: 0;
+            font-size: 20px;
+            color: var(--nav-blue);
+            border-left: 5px solid var(--accent-blue);
+            padding-left: 15px;
+        }
+
+        .filter-group {
+            display: flex;
+            gap: 20px;
+            font-size: 14px;
+        }
+
+        .filter-item select, .filter-item input {
+            padding: 6px 10px;
+            border: 1px solid var(--border-color);
+            border-radius: 6px;
+            outline: none;
+        }
+
+        /* 布局网格 */
+        .dashboard-grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 20px;
+        }
+
+        .full-row { grid-column: 1 / 3; }
+
+        /* 卡片 */
+        .card {
+            background: var(--card-bg);
+            border-radius: 12px;
+            box-shadow: 0 4px 6px rgba(0,0,0,0.05);
+            overflow: hidden;
+            display: flex;
+            flex-direction: column;
+        }
+
+        .card-header {
+            padding: 15px 20px;
+            background: #f8fafc;
+            border-bottom: 1px solid var(--border-color);
+            font-weight: bold;
+            display: flex;
+            justify-content: space-between;
+        }
+
+        /* 表格控制 */
+        .table-container {
+            max-height: 400px;
+            overflow-y: auto;
+            overflow-x: auto;
+        }
+
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            font-size: 13px;
+            text-align: left;
+            min-width: 1100px;
+        }
+
+        .sub-table table { min-width: 700px; }
+
+        thead th {
+            position: sticky;
+            top: 0;
+            background: #edf2f7;
+            padding: 12px 10px;
+            color: var(--nav-blue);
+            cursor: pointer;
+            white-space: nowrap;
+            z-index: 10;
+        }
+
+        thead th:hover { background: #e2e8f0; }
+        thead th.no-sort { cursor: default; }
+
+        tbody td {
+            padding: 12px 10px;
+            border-bottom: 1px solid #f1f5f9;
+            white-space: nowrap;
+        }
+
+        tbody tr:hover { background-color: #f9fbff; }
+
+        /* 预警样式 */
+        .val-danger { color: var(--danger-red); font-weight: bold; }
+        
+        .badge {
+            padding: 3px 8px;
+            border-radius: 4px;
+            font-size: 11px;
+            font-weight: bold;
+        }
+        .badge-red { background: #fff1f0; color: #cf1322; border: 1px solid #ffa39e; }
+        .badge-orange { background: #fff7e6; color: #d46b08; border: 1px solid #ffd591; }
+
+        .sort-icon { font-size: 10px; color: #a0aec0; margin-left: 5px; }
+
+        ::-webkit-scrollbar { width: 6px; height: 6px; }
+        ::-webkit-scrollbar-thumb { background: #cbd5e0; border-radius: 3px; }
+    </style>
+</head>
+<body>
+
+    <div class="header-panel">
+        <h1>异常供应商监控数据看板</h1>
+        <div class="filter-group">
+            <div class="filter-item">
+                <label>数据范围:</label>
+                <select>
+                    <option>集团 (默认)</option>
+                    <option>江苏省区</option>
+                    <option>浙江省区</option>
+                    <option>广东省区</option>
+                </select>
+            </div>
+            <div class="filter-item">
+                <label>日期范围:</label>
+                <input type="date" value="2025-01-01"> 至 <input type="date" value="2025-12-31">
+            </div>
+        </div>
+    </div>
+
+    <div class="dashboard-grid">
+        
+        <!-- 1. 异常批次监控 -->
+        <div class="card full-row">
+            <div class="card-header">
+                <span>异常批次监控 </span>
+                <span style="font-size: 12px; color: #718096; font-weight: normal;"> </span>
+            </div>
+            <div class="table-container">
+                <table id="batchTable">
+                    <thead>
+                        <tr>
+                            <th onclick="sortTable(0, 'batchTable')">公司<span class="sort-icon">↕</span></th>
+                            <th onclick="sortTable(1, 'batchTable')">品种<span class="sort-icon">↕</span></th>
+                            <th onclick="sortTable(2, 'batchTable')">省内排名<span class="sort-icon">↕</span></th>
+                            <th class="no-sort">供应商</th>
+                            <th onclick="sortTable(4, 'batchTable')">批次<span class="sort-icon">↕</span></th>
+                            <th onclick="sortTable(5, 'batchTable')">结算方式<span class="sort-icon">↕</span></th>
+                            <th onclick="sortTable(6, 'batchTable')">入库时间<span class="sort-icon">↕</span></th>
+                            <th onclick="sortTable(7, 'batchTable')">返利比例<span class="sort-icon">↕</span></th>
+                            <th onclick="sortTable(8, 'batchTable')">P4毛利率<span class="sort-icon">↕</span></th>
+                            <th onclick="sortTable(9, 'batchTable')">实收毛利率<span class="sort-icon">↕</span></th>
+                            <th onclick="sortTable(10, 'batchTable')">采购金额<span class="sort-icon">↕</span></th>
+                            <th onclick="sortTable(11, 'batchTable')">线下销售金额<span class="sort-icon">↕</span></th>
+                            <th onclick="sortTable(12, 'batchTable')">应收缺口<span class="sort-icon">↕</span></th>
+                            <th onclick="sortTable(13, 'batchTable')">风险类型<span class="sort-icon">↕</span></th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <tr>
+                            <td>帝豪</td>
+                            <td>阿莫西林克拉维酸钾</td>
+                            <td>285</td>
+                            <td>恒瑞医药</td>
+                            <td>PRK882931</td>
+                            <td>预付款</td>
+                            <td>2025-03-12</td>
+                            <td class="val-danger">22.5%</td>
+                            <td class="val-danger">-1.5%</td>
+                            <td class="val-danger">-3.2%</td>
+                            <td>1250000</td>
+                            <td>980000</td>
+                            <td>270000</td>
+                            <td><span class="badge badge-red">预付款负毛</span></td>
+                        </tr>
+                        <tr>
+                            <td>小药精</td>
+                            <td>地平片</td>
+                            <td>342</td>
+                            <td>华东医药</td>
+                            <td>PRK110293</td>
+                            <td>月结</td>
+                            <td>2025-05-20</td>
+                            <td>14.2%</td>
+                            <td>2.5%</td>
+                            <td>1.2%</td>
+                            <td>850000</td>
+                            <td>800000</td>
+                            <td>50000</td>
+                            <td><span class="badge badge-orange">异常成本</span></td>
+                        </tr>
+                        <tr>
+                            <td>采药易</td>
+                            <td>连花清瘟胶囊</td>
+                            <td>560</td>
+                            <td>以岭药业</td>
+                            <td>PRK223940</td>
+                            <td>预付款</td>
+                            <td>2025-02-10</td>
+                            <td class="val-danger">25.0%</td>
+                            <td class="val-danger">-0.5%</td>
+                            <td class="val-danger">-1.8%</td>
+                            <td>2100000</td>
+                            <td>1900000</td>
+                            <td>200000</td>
+                            <td><span class="badge badge-red">预付款负毛</span></td>
+                        </tr>
+                        <tr>
+                            <td>药小豆</td>
+                            <td>奥美拉唑钠</td>
+                            <td>215</td>
+                            <td>奥赛康药业</td>
+                            <td>PRK334051</td>
+                            <td>现汇</td>
+                            <td>2025-08-15</td>
+                            <td>15.8%</td>
+                            <td class="val-danger">-2.1%</td>
+                            <td class="val-danger">-2.1%</td>
+                            <td>450000</td>
+                            <td>400000</td>
+                            <td>50000</td>
+                            <td><span class="badge badge-orange">异常成本</span></td>
+                        </tr>
+                        <tr>
+                            <td>帝豪</td>
+                            <td>布洛芬缓释胶囊</td>
+                            <td>480</td>
+                            <td>扬子江药业</td>
+                            <td>PRK445162</td>
+                            <td>预付款</td>
+                            <td>2025-04-22</td>
+                            <td>13.5%</td>
+                            <td class="val-danger">-1.0%</td>
+                            <td class="val-danger">-3.5%</td>
+                            <td>720000</td>
+                            <td>600000</td>
+                            <td>120000</td>
+                            <td><span class="badge badge-red">预付款负毛</span></td>
+                        </tr>
+                        <tr>
+                            <td>小药精</td>
+                            <td>二甲双胍片</td>
+                            <td>620</td>
+                            <td>石药集团</td>
+                            <td>PRK667384</td>
+                            <td>月结</td>
+                            <td>2025-09-10</td>
+                            <td>12.2%</td>
+                            <td class="val-danger">-2.0%</td>
+                            <td class="val-danger">-4.2%</td>
+                            <td>550000</td>
+                            <td>500000</td>
+                            <td>50000</td>
+                            <td><span class="badge badge-orange">异常成本</span></td>
+                        </tr>
+                        <tr>
+                            <td>采药易</td>
+                            <td>头孢克肟颗粒</td>
+                            <td>310</td>
+                            <td>白云山制药</td>
+                            <td>PRK778495</td>
+                            <td>现汇</td>
+                            <td>2025-06-01</td>
+                            <td>11.0%</td>
+                            <td>5.2%</td>
+                            <td>3.1%</td>
+                            <td>300000</td>
+                            <td>280000</td>
+                            <td>20000</td>
+                            <td><span class="badge badge-orange">异常成本</span></td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+        </div>
+
+        <!-- 2. 虚假销售出库单监控 -->
+        <div class="card">
+            <div class="card-header">
+                <span>虚假线下销售监控</span>
+                <span style="font-size: 12px; color: #718096; font-weight: normal;"></span>
+            </div>
+            <div class="table-container sub-table">
+                <table id="saleReturnTable">
+                    <thead>
+                        <tr>
+                            <th onclick="sortTable(0, 'saleReturnTable')">公司<span class="sort-icon">↕</span></th>
+                            <th onclick="sortTable(1, 'saleReturnTable')">品种<span class="sort-icon">↕</span></th>
+                            <th class="no-sort">客户名称</th>
+                            <th onclick="sortTable(3, 'saleReturnTable')">出库时间<span class="sort-icon">↕</span></th>
+                            <th onclick="sortTable(4, 'saleReturnTable')">销退时间<span class="sort-icon">↕</span></th>
+                            <th onclick="sortTable(5, 'saleReturnTable')">销退比例<span class="sort-icon">↕</span></th>
+                            <th onclick="sortTable(6, 'saleReturnTable')">销退金额<span class="sort-icon">↕</span></th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <tr>
+                            <td>帝豪</td>
+                            <td>阿莫西林</td>
+                            <td>老百姓大药房</td>
+                            <td>2025-01-10</td>
+                            <td>2025-01-11</td>
+                            <td>98%</td>
+                            <td>45000</td>
+                        </tr>
+                        <tr>
+                            <td>小药精</td>
+                            <td>感冒灵</td>
+                            <td>益丰大药房</td>
+                            <td>2025-02-05</td>
+                            <td>2025-02-06</td>
+                            <td>100%</td>
+                            <td>12500</td>
+                        </tr>
+                        <tr>
+                            <td>采药易</td>
+                            <td>布洛芬</td>
+                            <td>大参林连锁</td>
+                            <td>2025-03-12</td>
+                            <td>2025-03-14</td>
+                            <td>92%</td>
+                            <td>88000</td>
+                        </tr>
+                        <tr>
+                            <td>药小豆</td>
+                            <td>板蓝根</td>
+                            <td>一心堂</td>
+                            <td>2025-04-20</td>
+                            <td>2025-04-21</td>
+                            <td>95%</td>
+                            <td>5600</td>
+                        </tr>
+                        <tr>
+                            <td>帝豪</td>
+                            <td>维生素C</td>
+                            <td>健之佳</td>
+                            <td>2025-05-15</td>
+                            <td>2025-05-16</td>
+                            <td>99%</td>
+                            <td>15600</td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+        </div>
+
+        <!-- 3. 虚假采退单监控 -->
+        <div class="card">
+            <div class="card-header">
+                <span>虚假采退单监控</span>
+                <span style="font-size: 12px; color: #718096; font-weight: normal;"></span>
+            </div>
+            <div class="table-container sub-table">
+                <table id="purchaseReturnTable">
+                    <thead>
+                        <tr>
+                            <th onclick="sortTable(0, 'purchaseReturnTable')">公司<span class="sort-icon">↕</span></th>
+                            <th onclick="sortTable(1, 'purchaseReturnTable')">品种<span class="sort-icon">↕</span></th>
+                            <th class="no-sort">供应商</th>
+                            <th onclick="sortTable(3, 'purchaseReturnTable')">在库天数<span class="sort-icon">↕</span></th>
+                            <th onclick="sortTable(4, 'purchaseReturnTable')">采退/补单日期<span class="sort-icon">↕</span></th>
+                            <th onclick="sortTable(5, 'purchaseReturnTable')">采退/补单数量<span class="sort-icon">↕</span></th>
+                            <th onclick="sortTable(6, 'purchaseReturnTable')">原单价/补单价<span class="sort-icon">↕</span></th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <tr>
+                            <td>帝豪</td>
+                            <td>阿莫西林</td>
+                            <td>恒瑞医药</td>
+                            <td>75天</td>
+                            <td>2025-06-10</td>
+                            <td>5000</td>
+                            <td>12.5 / 10.0</td>
+                        </tr>
+                        <tr>
+                            <td>小药精</td>
+                            <td>地平片</td>
+                            <td>辉瑞制药</td>
+                            <td>120天</td>
+                            <td>2025-07-05</td>
+                            <td>2000</td>
+                            <td>45.0 / 42.0</td>
+                        </tr>
+                        <tr>
+                            <td>采药易</td>
+                            <td>胰岛素</td>
+                            <td>诺和诺德</td>
+                            <td>88天</td>
+                            <td>2025-08-12</td>
+                            <td>1200</td>
+                            <td>180.0 / 175.0</td>
+                        </tr>
+                        <tr>
+                            <td>药小豆</td>
+                            <td>二甲双胍</td>
+                            <td>石药集团</td>
+                            <td>65天</td>
+                            <td>2025-09-14</td>
+                            <td>8000</td>
+                            <td>8.5 / 7.2</td>
+                        </tr>
+                        <tr>
+                            <td>帝豪</td>
+                            <td>蒙脱石散</td>
+                            <td>先声药业</td>
+                            <td>105天</td>
+                            <td>2025-10-18</td>
+                            <td>3500</td>
+                            <td>22.0 / 19.5</td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+        </div>
+
+    </div>
+
+    <script>
+        /**
+         * 通用表格排序函数
+         * 支持：数字、百分比、金额、日期、带“天”字的字符串
+         */
+        function sortTable(n, tableId) {
+            var table, rows, switching, i, x, y, shouldSwitch, dir, switchcount = 0;
+            table = document.getElementById(tableId);
+            switching = true;
+            dir = "asc"; 
+            
+            while (switching) {
+                switching = false;
+                rows = table.rows;
+                for (i = 1; i < (rows.length - 1); i++) {
+                    shouldSwitch = false;
+                    x = rows[i].getElementsByTagName("TD")[n];
+                    y = rows[i+1].getElementsByTagName("TD")[n];
+                    
+                    // 清理数据以进行纯数值比较
+                    let xVal = x.innerText.replace(/[%,天,PRK]/g, '').replace(/,/g, '');
+                    let yVal = y.innerText.replace(/[%,天,PRK]/g, '').replace(/,/g, '');
+                    
+                    // 如果包含斜杠（单价对比），取第一个数比较
+                    if (xVal.includes('/')) xVal = xVal.split('/')[0].trim();
+                    if (yVal.includes('/')) yVal = yVal.split('/')[0].trim();
+
+                    let xNum = parseFloat(xVal);
+                    let yNum = parseFloat(yVal);
+
+                    if (dir == "asc") {
+                        if (!isNaN(xNum) && !isNaN(yNum)) {
+                            if (xNum > yNum) { shouldSwitch = true; break; }
+                        } else {
+                            if (x.innerText.toLowerCase() > y.innerText.toLowerCase()) { shouldSwitch = true; break; }
+                        }
+                    } else if (dir == "desc") {
+                        if (!isNaN(xNum) && !isNaN(yNum)) {
+                            if (xNum < yNum) { shouldSwitch = true; break; }
+                        } else {
+                            if (x.innerText.toLowerCase() < y.innerText.toLowerCase()) { shouldSwitch = true; break; }
+                        }
+                    }
+                }
+                if (shouldSwitch) {
+                    rows[i].parentNode.insertBefore(rows[i + 1], rows[i]);
+                    switching = true;
+                    switchcount ++;      
+                } else {
+                    if (switchcount == 0 && dir == "asc") {
+                        dir = "desc";
+                        switching = true;
+                    }
+                }
+            }
+            // 更新表头图标状态（可选增强）
+        }
+    </script>
+</body>
+</html>
